@@ -46,7 +46,8 @@ docker pull ghcr.io/dtqeight/net-dashboard:latest
 
 ```bash
 docker run -d --name net-dashboard --restart unless-stopped \
-  -p 18080:8080 \
+  --network host \
+  -e LISTEN=:18080 \
   --env-file .env \
   -e TZ=Asia/Shanghai \
   -v "$(pwd)/data:/data" \
@@ -55,6 +56,9 @@ docker run -d --name net-dashboard --restart unless-stopped \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   ghcr.io/dtqeight/net-dashboard:latest
 ```
+
+> 用 `--network host` 而不是 `-p 18080:8080`：绿联 UGOS 等系统的防火墙只放行部分
+> docker bridge 网段，容器一旦被分到别的网段就完全连不上局域网（路由器/内网服务全超时）。
 
 镜像更新：`docker compose pull && docker compose up -d`（或重新 `docker run`）。
 

@@ -1,17 +1,19 @@
 services:
   dashboard:
-    build: .
-    image: net-dashboard:latest
+    # 直接用 GitHub Actions 构建好的镜像（不用本机编译）
+    image: ghcr.io/dtqeight/net-dashboard:latest
     container_name: net-dashboard
     restart: unless-stopped
-    ports:
-      # 左边是 NAS 上的端口，右边是容器内的 8080
-      # 如果 18080 被占用，改左边的数字即可
-      - "18080:8080"
+    # 用 host 网络：直接监听宿主端口，不经过 docker bridge。
+    # 绿联 UGOS 的防火墙只放行 172.20/16、172.23/16 网段的容器，
+    # 一旦 docker 把网络分配到 172.24/16 等网段，容器就完全连不上局域网。
+    network_mode: host
     env_file:
       - .env
     environment:
       - TZ=Asia/Shanghai
+      # host 网络下容器内监听端口就是宿主端口
+      - LISTEN=:18080
     volumes:
       # 历史数据 + 已知设备记录（必须，否则重启后历史丢失）
       - ./data:/data
@@ -29,7 +31,14 @@ services:
       #    不挂载也能跑，只是那张卡片会显示不可用。
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
-    # 容器需要能访问局域网里的路由器（默认 bridge 网络即可）
+    # host 网络下镜像内的 healthcheck 还指着 8080，这里覆盖成实际端口
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
     logging:
       driver: "json-file"
       options:
